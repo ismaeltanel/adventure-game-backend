@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Random;
 
 @Service
 public class EnemyService {
@@ -34,8 +35,30 @@ public class EnemyService {
     @PostConstruct
     public void initializeEnemies() {
         if(enemyRepository.findAll().isEmpty()){
-            Enemy goblin = new Enemy("Goblin", 5L, 30L, 20L, Enemy.EnemyType.BEAST);
-            enemyRepository.save(goblin);
+            // Get all available locations
+            List<Location> allLocations = locationRepository.findAll();
+
+            if(!allLocations.isEmpty()) {
+                // Place goblin in a random location (not shop or starting location)
+                List<Location> validLocations = allLocations.stream()
+                        .filter(loc -> !loc.getDescription().toLowerCase().contains("shop") &&
+                                !loc.getDescription().toLowerCase().contains("store") &&
+                                !loc.getDescription().toLowerCase().contains("trading"))
+                        .toList();
+
+                if(!validLocations.isEmpty()) {
+                    Location randomLocation = validLocations.get(
+                            new Random().nextInt(validLocations.size()));
+
+                    Enemy goblin = new Enemy("Goblin", randomLocation.getLocationId(),
+                            30L, 20L, Enemy.EnemyType.BEAST);
+                    enemyRepository.save(goblin);
+
+                    System.out.println("Goblin placed at location: " +
+                            randomLocation.getLocationId() + " - " +
+                            randomLocation.getDescription());
+                }
+            }
         }
     }
 

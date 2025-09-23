@@ -4,16 +4,12 @@ import com.project.adventuregame.entity.Enemy;
 import com.project.adventuregame.entity.Item;
 import com.project.adventuregame.entity.Location;
 import com.project.adventuregame.entity.Player;
-import com.project.adventuregame.repository.EnemyRepository;
-import com.project.adventuregame.repository.ItemRepository;
-import com.project.adventuregame.repository.PlayerRepository;
+import com.project.adventuregame.repository.*;
+import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 @Service
 public class GameService {
@@ -32,11 +28,22 @@ public class GameService {
 
     @Autowired
     private EnemyService enemyService;
+
+    @Autowired
+    private GameWorldStateRepository worldStateRepository;
+
     @Autowired
     private EnemyRepository enemyRepository;
 
+    @Autowired
+    private LocationRepository locationRepository;
+
+    @Autowired
+    private ExitRepository exitRepository;
+
     public Player startNewGame(String playerName) {
-        Player player = new Player(playerName,1,1);
+        Long startingLocationId = locationService.getStartingLocationId();
+        Player player = new Player(playerName,startingLocationId,1);
         return playerRepository.save(player);
     }
 
@@ -61,7 +68,8 @@ public class GameService {
                 return enemyService.enemyEncounter(playerId, enemies.getFirst().getId());
             }
 
-            if(destination == 3L){
+            Long dangerAreaId = locationService.getDangerAreaLocationId();
+            if(dangerAreaId != null && destination == dangerAreaId) {
 
                 List<Item> inventory = itemService.getItemsFromPlayer(playerId);
                 boolean hasLight = inventory.stream()
@@ -93,12 +101,23 @@ public class GameService {
             player.setCurrentLocationId(destination);
             playerRepository.save(player);
             return locationService.getLocationById(destination)
-                    .map(location -> location.getDescription())
+                    .map(Location::getDescription)
                     .orElse("Location not found");
         }else {
             return "You cannot go in that direction";
         }
 
+    }
+
+    public boolean isPlayerAtShop(long playerId) {
+        Player player = playerRepository.findById(playerId).orElseThrow();
+        Long shopLocationId = locationService.getShopLocationId();
+
+        if (shopLocationId == null) {
+            return false;
+        }
+
+        return player.getCurrentLocationId().equals(shopLocationId);
     }
 
     public String dangerAreaEntry(long playerId) {
@@ -120,32 +139,72 @@ public class GameService {
 
     }
 
+    @Transactional
     public String resetGame(long playerId) {
         Player player = playerRepository.findById(playerId).orElseThrow();
-        player.setCurrentLocationId(1L);
-        playerRepository.save(player);
+
+        // Clear existing state
         itemRepository.deleteAll();
         enemyRepository.deleteAll();
+        locationRepository.deleteAll();
+        exitRepository.deleteAll();
+        worldStateRepository.deleteAll();
 
-        enemyService.initializeEnemies();
-        List<Item> coinInCave = itemRepository.findByLocationId(2L);
-        if(coinInCave.isEmpty()){
-            Item coin = new Item("Coin", Item.ItemType.COIN,null,"A gold coin", null, 2L);
-            itemRepository.save(coin);
+        // Generate new map
+        locationService.generateRandomMap(15, 15);
+
+        // Get new starting location
+        Long startingLocationId = locationService.getStartingLocationId();
+        if (startingLocationId != null) {
+            player.setCurrentLocationId(startingLocationId);
+            playerRepository.save(player);
         }
 
-        return "Game reset successfully";
+        // Initialize enemies and items
+        enemyService.initializeEnemies();
+        placeInitialCoin();  // Initialize coins here
+
+        return "Game reset successfully with new map";
+    }
+
+    public void placeInitialCoin() {
+        List<Location> allLocations = locationRepository.findAll();
+
+        if (!allLocations.isEmpty()) {
+            // Place coins in 20% of locations
+            int coinsToPlace = Math.max(1, allLocations.size() / 5);
+            Random random = new Random();
+
+            for (int i = 0; i < coinsToPlace; i++) {
+                Location randomLocation = allLocations.get(random.nextInt(allLocations.size()));
+                Item coin = new Item("Coin", Item.ItemType.COIN, null, "a gold coin", null, randomLocation.getLocationId());
+                itemRepository.save(coin);
+            }
+            System.out.println("Placed " + coinsToPlace + " coins in the world");
+        }
     }
 
     public Map<String, Object> getCurrentPlayerLocation(Long playerId) {
         Player player = playerRepository.findById(playerId).orElseThrow();
-        String description = locationService.getLocationById(player.getCurrentLocationId())
-                .map(Location::getDescription)
-                .orElse("Location not found");
+        Optional<Location> locationOpt = locationRepository.findById(player.getCurrentLocationId());
+        String description = "Location not found";
+        boolean atShop = false;
+
+        if (locationOpt.isPresent()) {
+            Location location = locationOpt.get();
+            description = location.getDescription();
+
+            // Get shop location from world state
+            Long shopLocationId = locationService.getShopLocationId();
+            if (shopLocationId != null && shopLocationId > 0) {
+                atShop = Objects.equals(location.getLocationId(), shopLocationId);
+            }
+        }
 
         Map<String, Object> response = new HashMap<>();
         response.put("locationId", player.getCurrentLocationId());
         response.put("description", description);
+        response.put("atShop", atShop);
         return response;
     }
 

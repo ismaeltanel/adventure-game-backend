@@ -9,4 +9,5 @@ import java.util.List;
 @Repository
 public interface ExitRepository extends JpaRepository<Exit, Long> {
     List<Exit> findBySourceLocationId(long sourceLocationId);
+    boolean existsBySourceLocationIdAndDirection(long sourceLocationId, String direction);
 }

@@ -11,4 +11,6 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
     List<Item> findByLocationId(Long locationId);
     List<Item> findByPlayerId(Long playerId);
     List<Item> findByType(String type);
+
+    List<Item> findByPlayerIdAndType(long playerId, Item.ItemType itemType);
 }

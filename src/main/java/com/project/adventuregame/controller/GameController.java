@@ -4,6 +4,7 @@ import com.project.adventuregame.entity.Item;
 import com.project.adventuregame.entity.Player;
 import com.project.adventuregame.service.GameService;
 import com.project.adventuregame.service.ItemService;
+import com.project.adventuregame.service.ShopService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -19,6 +20,9 @@ public class GameController {
 
     @Autowired
     private ItemService itemService;
+
+    @Autowired
+    private ShopService shopService;
 
     @PostMapping("/game/start")
     public Player startGame(@RequestParam String playerName) {
@@ -52,7 +56,7 @@ public class GameController {
 
     @PostMapping("/game/{playerId}/shop/buy")
     public String buyItem(@PathVariable long playerId) {
-        return itemService.buyItem(playerId);
+        return shopService.buyItem(playerId);
     }
 
     @PostMapping("/game/{playerId}/reset")

@@ -15,11 +15,11 @@ public class Player {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private long id;
     private String name;
-    private long currentLocationId;
+    private Long currentLocationId;
     private long gameSessionId;
     private boolean warning = false;
 
-    public Player(String name, int startingLocationId, long gameSessionId) {
+    public Player(String name, long startingLocationId, long gameSessionId) {
         this.name = name;
         this.currentLocationId = startingLocationId;
         this.gameSessionId = gameSessionId;
